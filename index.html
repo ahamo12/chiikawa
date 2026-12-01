@@ -259,28 +259,30 @@
         background: transparent; color: var(--ink-sub);
         font-size: 1.15rem; cursor: pointer; display: none;
       }
-      .tabs {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      /* 単発エピソードへのジャンプボタン（青いピル） */
+      .jump-btn {
+        display: inline-flex; align-items: center; gap: 6px;
         margin-top: 10px;
-        background: var(--surface2); padding: 6px; border-radius: 22px;
-      }
-      .tab {
         font: inherit; font-weight: 800; font-size: .92rem;
-        padding: 9px 6px; min-height: 44px;
-        border-radius: 17px; cursor: pointer;
-        border: none;
-        background: transparent; color: var(--ink-sub);
-        transition: background .15s ease, color .15s ease, box-shadow .15s ease;
-      }
-      .tab[aria-selected="true"] {
+        padding: 10px 20px; min-height: 44px;
+        border: 2px solid #ffffff; border-radius: 999px; cursor: pointer;
         background: linear-gradient(180deg, #a7e1fa 0%, var(--sky) 100%);
         color: #ffffff;
-        box-shadow: 0 3px 0 var(--sky-dark);
+        box-shadow: 0 3px 0 var(--sky-dark), 0 6px 12px rgba(95, 180, 219, .25);
         text-shadow: 0 1px 1px rgba(55, 130, 165, .3);
+        transition: transform .12s ease, box-shadow .12s ease;
       }
-      .tab .tab-sub { display: block; font-size: .7rem; font-weight: 700; opacity: .85; margin-top: 1px; }
+      .jump-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--sky-dark), 0 3px 6px rgba(95, 180, 219, .2); }
+      .jump-btn .jump-arrow { font-size: 1rem; line-height: 1; }
 
-      .view-note { color: var(--ink-sub); font-size: .85rem; margin: 12px 2px 10px; }
+      /* セクション見出し（ストーリー編／単発エピソード） */
+      .block-head {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+        font-size: 1.12rem; font-weight: 800; letter-spacing: .03em;
+        margin: 24px 4px 12px;
+        scroll-margin-top: 150px;
+      }
+      .block-head .block-count { font-size: .88rem; font-weight: 700; color: var(--ink-sub); white-space: nowrap; }
       .result-count { font-weight: 700; margin: 14px 2px 8px; }
       .empty {
         text-align: center; color: var(--ink-sub);
@@ -305,25 +307,33 @@
       .section-head:hover { background: #fffdf9; }
       @media (prefers-color-scheme: dark) { .section-head:hover { background: var(--surface); } }
       .section-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-      .section-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      .section-range {
-        font-size: .68rem; font-weight: 700;
-        background: var(--yellow-bg); color: var(--yellow-dark);
-        border: 1px solid var(--yellow); padding: 1px 8px; border-radius: 999px;
-      }
       .section-title {
         font-weight: 800; font-size: .95rem;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
-      .section-prog {
-        font-size: .68rem; font-weight: 800;
-        background: #f3f0ec; color: var(--ink-sub);
-        border-radius: 999px; padding: 1px 8px;
+      /* 編カードの細い進捗バー＋％ */
+      .story-progress { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+      .story-bar {
+        flex: 1; height: 8px; border-radius: 999px;
+        background: var(--surface2); overflow: hidden;
+      }
+      .story-bar-fill {
+        display: block; height: 100%; width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--yellow));
+        border-radius: 999px;
+        transition: width .4s ease;
+      }
+      .story-pct {
+        font-size: .82rem; font-weight: 800; color: var(--accent-deep);
+        min-width: 2.7em; text-align: right; white-space: nowrap;
+      }
+      @media (prefers-color-scheme: dark) { .story-pct { color: var(--accent); } }
+      .story-pct.done { color: var(--grass-ink); }
+      /* 年アコーディオンの話数表示 */
+      .section-count {
+        font-size: .85rem; font-weight: 700; color: var(--ink-sub);
         white-space: nowrap;
       }
-      @media (prefers-color-scheme: dark) { .section-prog { background: var(--surface2); } }
-      .section-prog.reading { background: var(--chip-bg); color: var(--chip-ink); }
-      .section-prog.done { background: var(--grass-bg); color: var(--grass-ink); }
       .chev {
         width: 28px; height: 28px; flex: none;
         border-radius: 50%; background: var(--chev-bg); color: var(--ink-sub);
@@ -331,31 +341,11 @@
         font-size: .72rem; font-weight: 800;
         transition: transform .25s ease, background-color .2s;
       }
-      .section.open .chev, .month.open .chev { transform: rotate(180deg); background: var(--yellow); color: var(--ink); }
-      @media (prefers-color-scheme: dark) { .section.open .chev, .month.open .chev { color: #4e423d; } }
+      .section.open .chev { transform: rotate(180deg); background: var(--yellow); color: var(--ink); }
+      @media (prefers-color-scheme: dark) { .section.open .chev { color: #4e423d; } }
       .section-body { display: none; border-top: 2px dashed var(--line); background: #fffefa; }
       @media (prefers-color-scheme: dark) { .section-body { background: var(--surface); } }
       .section.open .section-body { display: block; }
-
-      /* ---------- month accordion (inside a year) ---------- */
-      .month { border-top: 1px solid var(--line); }
-      .month:first-child { border-top: none; }
-      .month-head-btn {
-        width: 100%; display: flex; align-items: center; gap: 8px;
-        background: var(--sky-bg); border: none; cursor: pointer;
-        font: inherit; text-align: left; color: var(--ink-sub);
-        font-size: .84rem; font-weight: 700; letter-spacing: .05em;
-        padding: 9px 16px; min-height: 44px;
-      }
-      .month-title { flex: 1; min-width: 0; }
-      .month-prog {
-        font-size: .72rem; font-weight: 700; color: var(--chip-ink);
-        background: var(--surface); border-radius: 99px; padding: 2px 9px;
-        white-space: nowrap;
-      }
-      .month-prog.done { background: var(--grass-bg); color: var(--grass-ink); }
-      .month-body { display: none; }
-      .month.open .month-body { display: block; }
 
       /* ---------- episode rows ---------- */
       .ep {
@@ -376,6 +366,8 @@
       @media (prefers-reduced-motion: reduce) {
         .ep.flash { animation: none; }
         .bar > div { transition: none; }
+        .story-bar-fill { transition: none; }
+        .jump-btn { transition: none; }
       }
       .chk {
         display: flex; align-items: flex-start; justify-content: center;
@@ -666,7 +658,11 @@
 
       .hidden { display: none !important; }
     </style>
-  <link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="ちいかわ目次"><link rel="apple-touch-icon" href="apple-touch-icon.png"></head>
+  <link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ちいかわ全話目次">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
   <body>
     <div class="wrap">
       <header class="site-head">
@@ -704,20 +700,15 @@
           <input id="searchInput" type="search" placeholder="キーワードで探す（ポスト本文から検索）" aria-label="キーワード検索" autocomplete="off" />
           <button class="search-clear" id="searchClear" type="button" aria-label="検索をクリア">✕</button>
         </div>
-        <div class="tabs" role="tablist">
-          <button class="tab" id="tabStories" type="button" role="tab" aria-selected="true">ストーリー編から探す<span class="tab-sub">全61編・770話</span></button>
-          <button class="tab" id="tabYears" type="button" role="tab" aria-selected="false">年別に探す<span class="tab-sub">2020年〜2026年・全1,652件</span></button>
-        </div>
+        <button class="jump-btn" id="jumpSingles" type="button">単発エピソードへ <span class="jump-arrow" aria-hidden="true">↓</span></button>
       </div>
 
       <main>
-        <div id="viewStories">
-          <p class="view-note">お話が続いている「ストーリー編」を編ごとにまとめました。編に入っていない単発のポストは「年別に探す」から読めます。</p>
+        <div id="viewMain">
+          <h2 class="block-head"><span>ストーリー編</span><span class="block-count" id="storiesCount">全61編</span></h2>
           <div id="storyList"></div>
-        </div>
-        <div id="viewYears" class="hidden">
-          <p class="view-note">投稿された順（古い順）に全ポストを並べています。ストーリー編に属する話には編名のラベルが付きます。</p>
-          <div id="yearList"></div>
+          <h2 class="block-head" id="singlesHead"><span>単発エピソード</span><span class="block-count" id="singlesCount">全882話</span></h2>
+          <div id="singleList"></div>
         </div>
         <div id="viewSearch" class="hidden">
           <p class="result-count" id="searchCount"></p>
@@ -858,34 +849,45 @@
         return row;
       }
 
-      /* ===== accordion section ===== */
-      function buildSection(title, sub, totalNos, renderBody) {
+      /* ===== accordion section =====
+         opts.bar: タイトルの下に細い進捗バー＋％だけを出す（ストーリー編用）
+         opts.count: 右側に「○○話」の件数表示を出す（単発の年別用） */
+      function buildSection(title, totalNos, renderBody, opts) {
+        opts = opts || {};
         var sec = el("div", "section");
         var head = el("button", "section-head");
         head.type = "button";
         head.setAttribute("aria-expanded", "false");
         var main = el("span", "section-main");
-        var meta = el("span", "section-meta");
-        if (sub) meta.appendChild(el("span", "section-range", sub));
-        var prog = el("span", "section-prog");
-        meta.appendChild(prog);
-        main.appendChild(meta);
         main.appendChild(el("span", "section-title", title));
+        var fill = null, pctEl = null;
+        if (opts.bar) {
+          var prow = el("span", "story-progress");
+          var track = el("span", "story-bar");
+          fill = el("span", "story-bar-fill");
+          track.appendChild(fill);
+          prow.appendChild(track);
+          pctEl = el("span", "story-pct");
+          prow.appendChild(pctEl);
+          main.appendChild(prow);
+        }
+        head.appendChild(main);
+        if (opts.count != null) head.appendChild(el("span", "section-count", opts.count));
         var chev = el("span", "chev", "▼");
-        head.appendChild(main); head.appendChild(chev);
+        head.appendChild(chev);
         var body = el("div", "section-body");
         sec.appendChild(head); sec.appendChild(body);
 
         var rendered = false;
         function updateProg() {
+          if (!fill) return;
           var c = 0;
           totalNos.forEach(function (n) { if (readSet.has(n)) c++; });
           var total = totalNos.length;
-          var doneAll = total > 0 && c === total;
           var pct = total ? Math.floor(c / total * 100) : 0;
-          prog.textContent = doneAll ? "100% 読了！" : (c > 0 ? pct + "% 読書中" : "0% 未読");
-          prog.classList.toggle("done", doneAll);
-          prog.classList.toggle("reading", !doneAll && c > 0);
+          fill.style.width = pct + "%";
+          pctEl.textContent = pct + "%";
+          pctEl.classList.toggle("done", total > 0 && c === total);
         }
         head.addEventListener("click", function () {
           var open = sec.classList.toggle("open");
@@ -907,72 +909,32 @@
       var storySections = [];
       ST.forEach(function (s) {
         var nos = s[1];
-        var first = byNo[nos[0]], last = byNo[nos[nos.length - 1]];
-        var sub = fmtDate(first[1]) + " 〜 " + fmtDate(last[1]) + "・全" + nos.length + "話";
-        var sec = buildSection(s[0], sub, nos, function (body) {
+        var sec = buildSection(s[0], nos, function (body) {
           nos.forEach(function (no) { body.appendChild(buildRow(byNo[no], "story")); });
-        });
+        }, { bar: true });
         allSections.push(sec);
         storySections.push(sec);
         storyList.appendChild(sec);
       });
+      document.getElementById("storiesCount").textContent = "全" + ST.length + "編";
 
-      /* ===== month accordion (inside a year section) ===== */
-      var monthGroups = {};
-      var monthProgUpdaters = [];
-      function buildMonth(y, mo) {
-        var g = el("div", "month");
-        var head = el("button", "month-head-btn");
-        head.type = "button";
-        head.setAttribute("aria-expanded", "false");
-        head.appendChild(el("span", "month-title", y + "年" + Number(mo.key.slice(5)) + "月"));
-        var prog = el("span", "month-prog");
-        head.appendChild(prog);
-        head.appendChild(el("span", "chev", "▼"));
-        var mBody = el("div", "month-body");
-        mo.eps.forEach(function (e) { mBody.appendChild(buildRow(e, "year")); });
-        function updateProg() {
-          var c = 0;
-          mo.eps.forEach(function (e) { if (readSet.has(e[0])) c++; });
-          prog.textContent = c + " / " + mo.eps.length + " 読んだ";
-          prog.classList.toggle("done", c === mo.eps.length && mo.eps.length > 0);
-        }
-        head.addEventListener("click", function () {
-          var open = g.classList.toggle("open");
-          head.setAttribute("aria-expanded", String(open));
-        });
-        g._open = function () {
-          if (!g.classList.contains("open")) head.click();
-        };
-        g.appendChild(head);
-        g.appendChild(mBody);
-        monthGroups[mo.key] = g;
-        monthProgUpdaters.push(updateProg);
-        updateProg();
-        return g;
-      }
-
-      /* ===== years view ===== */
-      var yearList = document.getElementById("yearList");
-      var yearSections = {};
+      /* ===== singles view（どのストーリー編にも属さない話を年別アコーディオンで） ===== */
+      var singleList = document.getElementById("singleList");
+      var singleYearSections = {};
+      var singleTotal = 0;
       YEARS.forEach(function (y) {
-        var eps = byYear[y];
+        var eps = byYear[y].filter(function (e) { return !storyOf[e[0]]; });
+        if (!eps.length) return;
+        singleTotal += eps.length;
         var nos = eps.map(function (e) { return e[0]; });
-        var sub = fmtDate(eps[0][1]) + " 〜 " + fmtDate(eps[eps.length - 1][1]) + "・全" + eps.length + "件";
-        var sec = buildSection(y + "年", sub, nos, function (body) {
-          var months = [];
-          eps.forEach(function (e) {
-            var m = e[1].slice(0, 7);
-            var last = months[months.length - 1];
-            if (!last || last.key !== m) { last = { key: m, eps: [] }; months.push(last); }
-            last.eps.push(e);
-          });
-          months.forEach(function (mo) { body.appendChild(buildMonth(y, mo)); });
-        });
-        yearSections[y] = sec;
+        var sec = buildSection(y + "年", nos, function (body) {
+          eps.forEach(function (e) { body.appendChild(buildRow(e, "year")); });
+        }, { count: eps.length + "話" });
+        singleYearSections[y] = sec;
         allSections.push(sec);
-        yearList.appendChild(sec);
+        singleList.appendChild(sec);
       });
+      document.getElementById("singlesCount").textContent = "全" + singleTotal + "話";
 
       /* ===== progress / read toggling ===== */
       var readCountEl = document.getElementById("readCount");
@@ -1001,7 +963,6 @@
           }
         }
         allSections.forEach(function (s) { s._updateProg(); });
-        monthProgUpdaters.forEach(function (f) { f(); });
       }
       function toggleRead(no, checked) {
         if (checked) readSet.add(no); else readSet.delete(no);
@@ -1524,27 +1485,22 @@
         if (!viewSearch.classList.contains("hidden")) {
           var sr = searchResults.querySelector('.ep[data-no="' + no + '"]');
           if (sr) { scrollToRow(sr); return; }
-          /* 検索結果に無い話は、検索を解除してタブ側の一覧で探す */
+          /* 検索結果に無い話は、検索を解除して一覧側で探す */
           searchInput.value = "";
           searchClear.style.display = "none";
-          showTab(currentTab);
+          showMain();
         }
-        if (currentTab === "stories") {
-          var so = storyOf[no];
-          if (so && storySections[so.si]) {
-            var sec = storySections[so.si];
-            sec._open();
-            var r = sec.querySelector('.ep[data-no="' + no + '"]');
-            if (r) { scrollToRow(r); return; }
-          }
-          /* ストーリー編に入っていない話は年別一覧で探す */
-          showTab("years");
+        var so = storyOf[no];
+        if (so && storySections[so.si]) {
+          var sec = storySections[so.si];
+          sec._open();
+          var r = sec.querySelector('.ep[data-no="' + no + '"]');
+          if (r) { scrollToRow(r); return; }
         }
-        var ysec = yearSections[e[1].slice(0, 4)];
+        /* ストーリー編に入っていない話は単発エピソードの年別アコーディオンで探す */
+        var ysec = singleYearSections[e[1].slice(0, 4)];
         if (ysec) {
           ysec._open();
-          var mg = monthGroups[e[1].slice(0, 7)];
-          if (mg) mg._open();
           var yr = ysec.querySelector('.ep[data-no="' + no + '"]');
           if (yr) scrollToRow(yr);
         }
@@ -1580,23 +1536,27 @@
         else if (ev.key === "ArrowRight" && !viewerNext.disabled) { var nx = EP[idxOf[currentNo] + 1]; if (nx) openViewer(nx[0], 1); }
       });
 
-      /* ===== tabs ===== */
-      var tabStories = document.getElementById("tabStories");
-      var tabYears = document.getElementById("tabYears");
-      var viewStories = document.getElementById("viewStories");
-      var viewYears = document.getElementById("viewYears");
+      /* ===== main list / search switching ===== */
+      var viewMain = document.getElementById("viewMain");
       var viewSearch = document.getElementById("viewSearch");
-      var currentTab = "stories";
-      function showTab(tab) {
-        currentTab = tab;
-        tabStories.setAttribute("aria-selected", String(tab === "stories"));
-        tabYears.setAttribute("aria-selected", String(tab === "years"));
-        viewStories.classList.toggle("hidden", tab !== "stories");
-        viewYears.classList.toggle("hidden", tab !== "years");
+      function showMain() {
+        viewMain.classList.remove("hidden");
         viewSearch.classList.add("hidden");
       }
-      tabStories.addEventListener("click", function () { showTab("stories"); });
-      tabYears.addEventListener("click", function () { showTab("years"); });
+
+      /* ===== 単発エピソードへのジャンプ ===== */
+      var jumpSingles = document.getElementById("jumpSingles");
+      var singlesHead = document.getElementById("singlesHead");
+      jumpSingles.addEventListener("click", function () {
+        if (searchInput.value.trim()) {
+          searchInput.value = "";
+          searchClear.style.display = "none";
+        }
+        showMain();
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        try { singlesHead.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" }); }
+        catch (err) { singlesHead.scrollIntoView(); }
+      });
 
       /* ===== search ===== */
       var searchInput = document.getElementById("searchInput");
@@ -1608,9 +1568,8 @@
       function runSearch() {
         var q = searchInput.value.trim();
         searchClear.style.display = q ? "block" : "none";
-        if (!q) { showTab(currentTab); return; }
-        viewStories.classList.add("hidden");
-        viewYears.classList.add("hidden");
+        if (!q) { showMain(); return; }
+        viewMain.classList.add("hidden");
         viewSearch.classList.remove("hidden");
         var ql = q.toLowerCase();
         var hits = EP.filter(function (e) { return e[2].toLowerCase().indexOf(ql) !== -1; });
