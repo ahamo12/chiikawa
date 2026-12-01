@@ -1041,7 +1041,7 @@
           <button class="viewer-nav prev" id="viewerPrev" type="button">‹ 前の話</button>
           <button class="viewer-nav next" id="viewerNext" type="button">次の話 ›</button>
         </div>
-        <p class="swipe-hint">画像を左右にスワイプしても話をめくれます</p>
+        <p class="swipe-hint">画像の左側をタップで前の話、右側をタップで次の話。左右にスワイプしてもめくれます</p>
       </div>
     </div>
 
@@ -1434,6 +1434,7 @@
       /* ===== in-page viewer ===== */
       var viewer = document.getElementById("viewer");
       var viewerBody = document.getElementById("viewerBody");
+      var viewerStack = document.getElementById("viewerStack");
       var viewerInner = document.getElementById("viewerInner");
       var viewerUnder = document.getElementById("viewerUnder");
       var pageCast = document.getElementById("pageCast");
@@ -1699,7 +1700,11 @@
         if (flipping) return;
         drag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, mode: 0, dir: 0, p: 0,
                  baseP: 0, skipDead: false, target: null, vx: 0, vy: 0,
-                 lastX: ev.clientX, lastY: ev.clientY, lastT: performance.now() };
+                 lastX: ev.clientX, lastY: ev.clientY, lastT: performance.now(),
+                 t0: performance.now(),
+                 /* タップ判定用：ページ（画像）の上で始まったか、リンクの上か */
+                 onPage: !!(ev.target && ev.target.closest && ev.target.closest(".viewer-stack")),
+                 onLink: !!(ev.target && ev.target.closest && ev.target.closest("a")) };
       });
       viewerBody.addEventListener("pointermove", function (ev) {
         if (!drag || ev.pointerId !== drag.id) return;
@@ -1754,9 +1759,31 @@
           pageCast.style.opacity = "0";
         }
       });
-      function endDrag(commit) {
+      function endDrag(commit, ev) {
         if (!drag) return;
         var d = drag; drag = null;
+        if (d.mode === 0) {
+          /* タップ：指の移動がデッドゾーン（8px）以内で、短時間に離れた場合だけ。
+             ページ（画像）の左およそ1/3＝前の話、右およそ1/3＝次の話。
+             中央1/3・リンクの上・ページ外・端（移動先なし）は何もしない。
+             スワイプや縦スクロールは mode が 1/2 になるので、ここには来ない */
+          if (commit && ev && d.onPage && !d.onLink &&
+              performance.now() - d.t0 <= 350) {
+            var rect = viewerStack.getBoundingClientRect();
+            if (rect.width > 0) {
+              var frac = (ev.clientX - rect.left) / rect.width;
+              var tdir = frac < 1 / 3 ? -1 : (frac > 2 / 3 ? 1 : 0);
+              if (tdir) {
+                var tgt = targetFor(tdir);
+                if (tgt) {
+                  suppressClickUntil = performance.now() + 350;
+                  openViewer(tgt[0], tdir);
+                }
+              }
+            }
+          }
+          return;
+        }
         if (d.mode === 2) {
           /* 縦ドラッグを離した：指の初速を引き継いで惰性スクロール。
              リンクの上で始めたドラッグがクリックにならないよう打ち消す */
@@ -1805,8 +1832,8 @@
           flipping = false;
         });
       }
-      viewerBody.addEventListener("pointerup", function (ev) { if (drag && ev.pointerId === drag.id) endDrag(true); });
-      viewerBody.addEventListener("pointercancel", function (ev) { if (drag && ev.pointerId === drag.id) endDrag(false); });
+      viewerBody.addEventListener("pointerup", function (ev) { if (drag && ev.pointerId === drag.id) endDrag(true, ev); });
+      viewerBody.addEventListener("pointercancel", function (ev) { if (drag && ev.pointerId === drag.id) endDrag(false, ev); });
       viewerBody.addEventListener("click", function (ev) {
         if (performance.now() < suppressClickUntil) { ev.preventDefault(); ev.stopPropagation(); }
       }, true);
