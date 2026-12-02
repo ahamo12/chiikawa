@@ -766,6 +766,26 @@
         box-shadow: var(--shadow);
       }
       .ag-shelf-btn:active { transform: translateY(2px); }
+      /* 案内画面の前後ナビ（バナーの下に左右並び）。下敷きページ側は
+         div で同じ見た目・同じ大きさにして、入れ替えで位置がずれないようにする */
+      .ag-navrow { display: flex; gap: 10px; margin-top: 14px; }
+      .ag-nav-btn {
+        flex: 1 1 0; min-width: 0; min-height: 52px;
+        display: flex; align-items: center; justify-content: center;
+        font: inherit; font-size: .98rem; font-weight: 700;
+        border-radius: 18px; cursor: pointer;
+        border: 1.5px solid var(--line);
+        background: var(--surface); color: var(--ink);
+        padding: 8px 10px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .ag-nav-btn.next {
+        background: linear-gradient(180deg, #ffb4cb 0%, var(--accent) 100%);
+        border-color: #ffffff; color: #ffffff;
+        box-shadow: 0 3px 0 var(--accent-deep);
+      }
+      button.ag-nav-btn:active { transform: translateY(2px); }
+      button.ag-nav-btn.next:active { box-shadow: 0 1px 0 var(--accent-deep); }
 
       /* ---------- page turn（紙めくり） ----------
          めくりはJS（Web Animations）で制御する。動かすのは
@@ -1198,6 +1218,10 @@
           </span>
           <span class="ag-banner-arrow" aria-hidden="true">›</span>
         </button>
+        <div class="ag-navrow">
+          <button class="ag-nav-btn" id="agBackBtn" type="button">‹ いちぺーじもどる</button>
+          <button class="ag-nav-btn next" id="agNextBtn" type="button">次へ ›</button>
+        </div>
         <h3 class="ag-rec-head">ほかのお話もおすすめ</h3>
         <div class="ag-recs" id="agRecs"></div>
         <div class="shelf-board" aria-hidden="true"></div>
@@ -1817,11 +1841,34 @@
         main.finished.catch(function () {}).then(function () {
           if (!activeAnim || activeAnim.anims !== anims) return; /* 途中で指に奪われた */
           activeAnim = null;
+          /* 入れ替えの瞬間の位置ずれ対策：下敷きの案内ページはビューアの
+             ヘッダーの下にあり、本物の案内画面（専用ヘッダー付き）とは
+             内容の開始位置が数十pxずれる。消す直前に下敷き側の
+             「おわり」と完了カードの実位置を測り、本物側が同じ位置に
+             来るよう余白で吸収してから入れ替える */
+          var underOwari = viewerUnder.querySelector(".ag-owari");
+          var underCard = viewerUnder.querySelector(".ag-done-card");
+          var underTop = underOwari ? underOwari.getBoundingClientRect().top + viewerBody.scrollTop : null;
+          var underLeft = underCard ? underCard.getBoundingClientRect().left : null;
           cancelAllTurnAnims();
           hideUnder();
           clearTurn();
           flipping = false;
           showArcGuide();
+          if (underTop != null && underLeft != null) {
+            var realOwari = arcGuide.querySelector(".ag-owari");
+            var realCard = arcGuide.querySelector(".ag-done-card");
+            if (realOwari && realCard) {
+              var dy = underTop - realOwari.getBoundingClientRect().top;
+              var dx = underLeft - realCard.getBoundingClientRect().left;
+              if ((Math.abs(dy) > 0.5 || Math.abs(dx) > 0.5) && Math.abs(dy) <= 160 && Math.abs(dx) <= 60) {
+                var cs = window.getComputedStyle(agBody);
+                agBody.style.paddingTop = Math.max(0, (parseFloat(cs.paddingTop) || 0) + dy) + "px";
+                agBody.style.paddingLeft = Math.max(0, (parseFloat(cs.paddingLeft) || 0) + dx) + "px";
+                agBody.style.paddingRight = Math.max(0, (parseFloat(cs.paddingRight) || 0) - dx) + "px";
+              }
+            }
+          }
         });
       }
 
@@ -1885,9 +1932,10 @@
           flipping = false;
           drag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, mode: 1, dir: aa.dir, p: pCur,
                    baseP: pCur, skipDead: true, target: targetFor(aa.dir), effP: pCur,
+                   guide: aa.dir > 0 && !!arcEndInfo(), resumeKind: aa.kind,
                    vx: 0, vy: 0, lastX: ev.clientX, lastY: ev.clientY, lastT: performance.now() };
           if (!reduceMotion()) {
-            if (drag.dir > 0 && arcEndInfo()) showUnderGuide();
+            if (drag.guide) showUnderGuide();
             else if (drag.target) showUnder(drag.target[0]);
           }
           if (!reduceMotion()) {
@@ -1900,7 +1948,7 @@
         }
         if (flipping) return;
         drag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, mode: 0, dir: 0, p: 0,
-                 baseP: 0, skipDead: false, target: null, effP: 0, vx: 0, vy: 0,
+                 baseP: 0, skipDead: false, target: null, effP: 0, guide: false, resumeKind: null, vx: 0, vy: 0,
                  lastX: ev.clientX, lastY: ev.clientY, lastT: performance.now(),
                  t0: performance.now(),
                  /* タップ判定用：ページ（画像）の上で始まったか、リンクの上か */
@@ -1918,10 +1966,13 @@
               drag.mode = 1;
               drag.dir = dx < 0 ? 1 : -1; /* 左へ払う=次の話／右へ払う=前の話 */
               drag.target = targetFor(drag.dir);
-              /* めくり先を下に敷く：指でめくりかけた瞬間から下に次の画像がのぞく。
-                 編の最後の話から次へめくる場合は、次の話ではなく案内画面を下に敷く */
+              /* 下敷きの決定はこの瞬間に一度だけ確定させる（このドラッグの
+                 完了判定でも同じ値を使う）。判定は「今見ている話」が
+                 編の最後の話で、前にめくる場合だけ案内画面。それ以外は
+                 通常のめくり先の話だけを敷く */
+              drag.guide = drag.dir > 0 && !!arcEndInfo();
               if (!reduceMotion()) {
-                if (drag.dir > 0 && arcEndInfo()) showUnderGuide();
+                if (drag.guide) showUnderGuide();
                 else if (drag.target) showUnder(drag.target[0]);
               }
               if (!reduceMotion()) {
@@ -2007,6 +2058,15 @@
         }
         if (d.mode !== 1) return;
         suppressClickUntil = performance.now() + 350;
+        /* めくりアニメの途中で触って、そのまま動かさず離した場合（タップ）：
+           遷移をキャンセルして元に戻すのではなく、進んでいた遷移を
+           現在の進行度からそのまま続行する（連打で進めなくなるのを防ぐ） */
+        if (commit && d.resumeKind && ev &&
+            Math.abs(ev.clientX - d.x0) < DEAD_ZONE && Math.abs(ev.clientY - d.y0) < DEAD_ZONE) {
+          if (d.resumeKind === "guide") { flipToGuide(d.p, 0); return; }
+          if (d.resumeKind === "flip" && d.target) { flipTo(d.target[0], d.dir, d.p, 0); return; }
+          /* resumeKind === "back"（戻りの途中）は下の戻り処理に任せる */
+        }
         /* 離す直前に指が止まっていたら速度は割り引く */
         var velTurn = d.dir > 0 ? -d.vx : d.vx; /* めくり方向を正とした初速 px/ms */
         if (performance.now() - d.lastT > 80) velTurn *= 0.4;
@@ -2015,7 +2075,7 @@
         /* 編の最後の話から次へめくろうとしたら、ページを戻さず、下に敷いた
            案内画面へそのままめくり切る。全体の最後の話（めくり先が無い端）でも、
            しっかり払ったら抵抗位置から案内へめくる */
-        var guideAfter = d.dir > 0 && !!arcEndInfo() &&
+        var guideAfter = d.dir > 0 && d.guide &&
           (commitTurn || (commit && !d.target &&
             (d.p >= 0.30 || (d.p >= 0.12 && velTurn > 0.45) || velTurn > 1.1)));
         if (guideAfter) {
@@ -2267,6 +2327,8 @@
       var agBannerFrom = document.getElementById("agBannerFrom");
       var agAllDone = document.getElementById("agAllDone");
       var agRecs = document.getElementById("agRecs");
+      var agBackBtn = document.getElementById("agBackBtn");
+      var agNextBtn = document.getElementById("agNextBtn");
       var guideSi = null;
 
       /* 今の話が編の最終パートで、次へ進むとその編を出る状態なら {si} を返す */
@@ -2338,6 +2400,9 @@
         }
         agRecs.innerHTML = "";
         d.recs.forEach(function (cand) { agRecs.appendChild(buildRecBook(cand)); });
+        /* 「次へ」は時系列の次の話があるときだけ見せる（最後の編の最終話では
+           次の話が無いので、場所だけ残して隠す。下敷きページ側と揃える） */
+        agNextBtn.style.visibility = EP[idxOf[currentNo] + 1] ? "" : "hidden";
         arcGuide.classList.remove("hidden");
         agBody.scrollTop = 0;
       }
@@ -2383,6 +2448,14 @@
         } else {
           page.appendChild(el("p", "ag-all-done", "全ストーリー編 読了！"));
         }
+        /* 前後ナビの行：本物の案内画面と同じ並び・大きさで置く
+           （操作はできない見た目だけの再現。入れ替えで下の要素がずれないため） */
+        var navrow = el("div", "ag-navrow");
+        navrow.appendChild(el("div", "ag-nav-btn", "‹ いちぺーじもどる"));
+        var navNext = el("div", "ag-nav-btn next", "次へ ›");
+        if (!EP[idxOf[currentNo] + 1]) navNext.style.visibility = "hidden";
+        navrow.appendChild(navNext);
+        page.appendChild(navrow);
         page.appendChild(el("h3", "ag-rec-head", "ほかのお話もおすすめ"));
         var recs = el("div", "ag-recs");
         d.recs.forEach(function (cand) { recs.appendChild(buildRecBook(cand)); });
@@ -2403,6 +2476,11 @@
       function hideArcGuide() {
         arcGuide.classList.add("hidden");
         guideSi = null;
+        /* めくり入れ替え時の位置合わせ補正は、その表示の間だけのもの。
+           次に直接開いたときへ持ち越さないよう戻す */
+        agBody.style.paddingTop = "";
+        agBody.style.paddingLeft = "";
+        agBody.style.paddingRight = "";
       }
       /* おすすめの本：本棚の本と同じ見た目（表紙＋帯＋進捗バッジ） */
       function buildRecBook(si) {
@@ -2443,24 +2521,41 @@
         if (guideSi == null || guideFlipping) return;
         var nextSi = guideSi + 1;
         if (nextSi >= ST.length) return;
-        flipGuideToEpisode(ST[nextSi][1][0]);
+        flipGuideToEpisode(ST[nextSi][1][0], 1);
+      });
+      /* 「次へ」：バナー（次の編の1話目）とは別に、時系列で今の話の
+         すぐ次の1話へ、通常の次ページとして進む */
+      agNextBtn.addEventListener("click", function () {
+        if (guideSi == null || guideFlipping) return;
+        var t = EP[idxOf[currentNo] + 1];
+        if (!t) return;
+        flipGuideToEpisode(t[0], 1);
+      });
+      /* 「いちぺーじもどる」：案内ページの直前のページ＝今読んだ編の
+         最後の話へ、ページを戻す向きのめくりで帰る */
+      agBackBtn.addEventListener("click", function () {
+        if (guideSi == null || guideFlipping) return;
+        if (currentNo == null) return;
+        flipGuideToEpisode(currentNo, -1);
       });
       /* 案内画面を1ページとしてめくり、下（ビューア側）に用意した
-         次の編の1話目へ入る。話→話のめくりと同じカーブ・時間を使う */
-      function flipGuideToEpisode(firstNo) {
+         移動先の話へ入る。話→話のめくりと同じカーブ・時間を使う。
+         dir=-1 のときは逆向き（前のページへ戻るめくり）にする */
+      function flipGuideToEpisode(firstNo, dir) {
+        dir = dir < 0 ? -1 : 1;
         if (reduceMotion() || !arcGuide.animate) {
           hideArcGuide();
           openViewer(firstNo);
           return;
         }
         guideFlipping = true;
-        /* 下に敷く次の話を、案内画面の下のビューアに先に用意しておく */
+        /* 下に敷く移動先の話を、案内画面の下のビューアに先に用意しておく */
         renderEpisode(firstNo);
         viewerBody.scrollTop = 0;
-        arcGuide.style.transformOrigin = "left center";
+        arcGuide.style.transformOrigin = dir > 0 ? "left center" : "right center";
         arcGuide.style.willChange = "transform, opacity";
         arcGuide.style.pointerEvents = "none";
-        var kf = turnKeyframes(0, 1, 1).page.map(function (f) {
+        var kf = turnKeyframes(0, 1, dir).page.map(function (f) {
           return { transform: "perspective(1400px) " + f.transform, opacity: f.opacity, offset: f.offset };
         });
         var anim = arcGuide.animate(kf, { duration: TURN_MS, easing: "linear", fill: "forwards" });
