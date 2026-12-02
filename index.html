@@ -1372,6 +1372,18 @@
       /* ===== タブ切り替え ===== */
       var currentTab = "story";
       function setTab(tab) {
+        /* 本を開いた話リスト（ドリルダウン）や検索が表示中のままタブだけ切り替わると、
+           中身が前の本のリストのまま残ってしまう。タブ切替時は開いている本を閉じて、
+           そのタブ本来の本棚トップに戻す（編の本・年代別の本どちらを開いていても同じ）。 */
+        var wasDrilledDown = !viewList.classList.contains("hidden") || !viewSearch.classList.contains("hidden");
+        if (wasDrilledDown) {
+          listContext = null;
+          viewList.classList.add("hidden");
+          viewSearch.classList.add("hidden");
+          viewShelf.classList.remove("hidden");
+          setNavActive("shelf");
+          window.scrollTo(0, 0);
+        }
         currentTab = tab;
         document.querySelectorAll(".tab").forEach(function (t) {
           var on = t.dataset.tab === tab;
