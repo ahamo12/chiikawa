@@ -719,7 +719,6 @@
       .tab[data-tab="story"] { flex-grow: .55; }
       .tab[data-tab="oneshot"] { flex-grow: .55; }
       .tab[data-tab="notice"] { flex-grow: 1.3; }
-      .tab[data-tab="read"] { flex-grow: 1.05; }
       .shelf-controls { display: flex; gap: 8px; margin-top: 10px; }
       .ctl-pill {
         flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -988,7 +987,6 @@
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="oneshot">短編</button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="year">長編＋<wbr>短編</button>
           <button class="tab" type="button" role="tab" aria-selected="false" data-tab="notice">お知らせ&<wbr>イラスト</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="read">よんだ<wbr>やつ</button>
         </div>
         <div class="shelf-controls" id="shelfControls">
           <button class="ctl-pill" id="sortBtn" type="button" aria-label="並び替えを切り替える（長編）"><span id="sortLabel">古い順</span><span class="ctl-arrow" aria-hidden="true">▼</span></button>
@@ -1003,10 +1001,6 @@
           <div class="shelf hidden" id="shelfYear"></div>
           <div id="shelfNotice" class="hidden">
             <div class="section" id="noticeList" style="box-shadow:none"></div>
-          </div>
-          <div id="shelfRead" class="hidden">
-            <div class="section" id="readList" style="box-shadow:none"></div>
-            <p class="empty hidden" id="readEmpty">まだよんだ！話がありません。本を開いて読み進めると、ここに並びます。</p>
           </div>
         </div>
         <div id="viewList" class="hidden">
@@ -1210,7 +1204,6 @@
       var shelfOneshot = document.getElementById("shelfOneshot");
       var shelfYear = document.getElementById("shelfYear");
       var shelfNotice = document.getElementById("shelfNotice");
-      var shelfRead = document.getElementById("shelfRead");
       var shelfControls = document.getElementById("shelfControls");
       var listBody = document.getElementById("listBody");
       var listTitle = document.getElementById("listTitle");
@@ -1422,17 +1415,6 @@
         });
       }
 
-      /* ===== 読了タブ：既読の話だけを時系列順に細い行で ===== */
-      var readListEl = document.getElementById("readList");
-      var readEmptyEl = document.getElementById("readEmpty");
-      function renderReadList() {
-        readListEl.innerHTML = "";
-        var read = EP.filter(function (e) { return readSet.has(e[0]); });
-        readEmptyEl.classList.toggle("hidden", read.length > 0);
-        readListEl.classList.toggle("hidden", read.length === 0);
-        read.forEach(function (e) { readListEl.appendChild(buildRow(e, "search")); });
-      }
-
       /* ===== タブ切り替え ===== */
       var currentTab = "story";
       function setTab(tab) {
@@ -1458,9 +1440,7 @@
         shelfOneshot.classList.toggle("hidden", tab !== "oneshot");
         shelfYear.classList.toggle("hidden", tab !== "year");
         shelfNotice.classList.toggle("hidden", tab !== "notice");
-        shelfRead.classList.toggle("hidden", tab !== "read");
         shelfControls.classList.toggle("hidden", tab !== "story");
-        if (tab === "read") renderReadList();
         if (tab === "notice") renderCatList("notice", noticeListEl);
       }
       document.querySelectorAll(".tab").forEach(function (t) {
@@ -1548,7 +1528,6 @@
           tsNextEl.textContent = "全話よんだ！";
         }
         bookUpdaters.forEach(function (u) { u(); });
-        if (currentTab === "read" && !viewShelf.classList.contains("hidden")) renderReadList();
       }
 
       function toggleRead(no, checked) {
@@ -2203,10 +2182,9 @@
             if (r) { scrollToRow(r); return; }
           }
         }
-        /* お知らせ&イラスト／読了タブのリストから開いていた場合は、その行に戻る */
+        /* お知らせ&イラストタブのリストから開いていた場合は、その行に戻る */
         if (!viewShelf.classList.contains("hidden")) {
-          var homeList = currentTab === "notice" ? noticeListEl
-            : currentTab === "read" ? readListEl : null;
+          var homeList = currentTab === "notice" ? noticeListEl : null;
           if (homeList) {
             var hr = homeList.querySelector('.ep[data-no="' + no + '"]');
             if (hr) { scrollToRow(hr); return; }
