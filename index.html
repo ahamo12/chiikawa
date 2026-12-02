@@ -92,7 +92,7 @@
       .wrap {
         max-width: 760px;
         margin: 0 auto;
-        padding: 26px 16px calc(196px + env(safe-area-inset-bottom)) 16px;
+        padding: 26px 16px calc(132px + env(safe-area-inset-bottom)) 16px;
       }
 
       /* ---------- header（空と雲） ---------- */
@@ -794,7 +794,7 @@
       .fab-continue {
         position: fixed; z-index: 30;
         right: max(16px, calc(50% - 364px));
-        bottom: calc(154px + env(safe-area-inset-bottom));
+        bottom: calc(90px + env(safe-area-inset-bottom));
         width: 66px; height: 66px; border-radius: 50%;
         border: 2.5px solid #ffffff; cursor: pointer;
         background: linear-gradient(180deg, #ffb4cb 0%, var(--accent) 100%);
@@ -809,7 +809,7 @@
       .bottom-nav {
         position: fixed; z-index: 30;
         left: 50%; transform: translateX(-50%);
-        bottom: calc(76px + env(safe-area-inset-bottom));
+        bottom: calc(12px + env(safe-area-inset-bottom));
         width: min(560px, calc(100% - 24px));
         background: var(--surface);
         border: 2px solid var(--line); border-radius: 999px;
@@ -826,6 +826,11 @@
       .nav-item svg { display: block; }
       .nav-item.active { color: var(--accent-deep); background: var(--chip-bg); }
       @media (prefers-color-scheme: dark) { .nav-item.active { color: var(--accent); } }
+      /* ボトムバーのオンオフ切替（オート／編だけ） */
+      .nav-item .nav-state { font-size: .6rem; font-weight: 800; line-height: 1.1; letter-spacing: .1em; opacity: .7; }
+      .nav-item.toggle.on { color: var(--accent-deep); background: var(--accent-soft); }
+      .nav-item.toggle.on .nav-state { opacity: 1; }
+      @media (prefers-color-scheme: dark) { .nav-item.toggle.on { color: var(--accent); } }
       @media (prefers-reduced-motion: reduce) {
         .tab, .fab-continue, .back-btn { transition: none; }
       }
@@ -1008,10 +1013,6 @@
       <span class="fab-label">つづき</span>
     </button>
     <nav class="bottom-nav" aria-label="画面切り替え">
-      <button class="nav-item" id="navHome" type="button">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.2V20h13v-9.8"/></svg>
-        <span>ホーム</span>
-      </button>
       <button class="nav-item active" id="navShelf" type="button">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3" width="4.6" height="18" rx="1"/><rect x="9.7" y="3" width="4.6" height="18" rx="1"/><path d="M16.9 4.4 20.4 5.5 17.8 21l-3.5-1.1z"/></svg>
         <span>ほんだな</span>
@@ -1019,6 +1020,16 @@
       <button class="nav-item" id="navSearch" type="button">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16 L21.5 21.5"/></svg>
         <span>けんさく</span>
+      </button>
+      <button class="nav-item toggle" id="navAuto" type="button" aria-pressed="false" aria-label="オート（自動で次の話へ進む）のオン・オフ切り替え">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4L15.5 12z" fill="currentColor" stroke="none"/></svg>
+        <span>オート</span>
+        <span class="nav-state" id="navAutoState">オフ</span>
+      </button>
+      <button class="nav-item toggle" id="navStoryOnly" type="button" aria-pressed="false" aria-label="編だけ（ストーリー編の途中に単発を挟まない）のオン・オフ切り替え">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12V20l-3-2.2L12 20l-3-2.2L6 20z"/><path d="M9.5 7.5h5"/></svg>
+        <span>編だけ</span>
+        <span class="nav-state" id="navStoryOnlyState">オフ</span>
       </button>
     </nav>
 
@@ -1084,6 +1095,33 @@
       } catch (err) { /* storage unavailable: keep in-memory only */ }
       function saveRead() {
         try { localStorage.setItem(LS_KEY, JSON.stringify(Array.from(readSet))); } catch (err) {}
+      }
+
+      /* ===== 表示設定（オート／編だけ）：この端末に保存して次回も維持 ===== */
+      var LS_SETTINGS = "chiikawa-settings-v1";
+      var autoOn = false;
+      var storyOnlyOn = false;
+      try {
+        var savedSettings = JSON.parse(localStorage.getItem(LS_SETTINGS) || "{}");
+        autoOn = !!savedSettings.auto;
+        storyOnlyOn = !!savedSettings.storyOnly;
+      } catch (err) { /* storage unavailable: keep defaults */ }
+      function saveSettings() {
+        try { localStorage.setItem(LS_SETTINGS, JSON.stringify({ auto: autoOn, storyOnly: storyOnlyOn })); } catch (err) {}
+      }
+      function updateToggleUI() {
+        var autoBtn = document.getElementById("navAuto");
+        var storyBtn = document.getElementById("navStoryOnly");
+        if (autoBtn) {
+          autoBtn.classList.toggle("on", autoOn);
+          autoBtn.setAttribute("aria-pressed", autoOn ? "true" : "false");
+          document.getElementById("navAutoState").textContent = autoOn ? "オン" : "オフ";
+        }
+        if (storyBtn) {
+          storyBtn.classList.toggle("on", storyOnlyOn);
+          storyBtn.setAttribute("aria-pressed", storyOnlyOn ? "true" : "false");
+          document.getElementById("navStoryOnlyState").textContent = storyOnlyOn ? "オン" : "オフ";
+        }
       }
 
       /* ===== helpers ===== */
@@ -1333,7 +1371,6 @@
 
       /* ===== 画面切り替え（本棚／話リスト／検索） ===== */
       var navItems = {
-        home: document.getElementById("navHome"),
         shelf: document.getElementById("navShelf"),
         search: document.getElementById("navSearch")
       };
@@ -1377,11 +1414,6 @@
       }
       document.getElementById("backBtn").addEventListener("click", function () {
         showShelf(listContext && listContext.type === "year" ? "single" : "story");
-        scrollTopSmooth();
-      });
-      navItems.home.addEventListener("click", function () {
-        showShelf("story");
-        setNavActive("home");
         scrollTopSmooth();
       });
       navItems.shelf.addEventListener("click", function () {
@@ -1478,6 +1510,7 @@
         viewer.classList.remove("hidden");
         document.body.classList.add("viewer-open");
         viewerBody.scrollTop = 0;
+        scheduleAuto();
       }
 
       /* ===== 紙めくりの見た目 =====
@@ -1663,9 +1696,34 @@
         scrollRaf = requestAnimationFrame(step);
       }
       viewerBody.addEventListener("wheel", stopScrollMomentum, { passive: true });
-      function targetFor(dir) {
-        var idx = idxOf[currentNo];
+      /* 前後の移動先。「編だけ」オンでストーリー編の話を読んでいる間は、
+         時系列の前後ではなく同じ編の前後のパートへ進み（途中の単発を飛ばす）。
+         編の最後のパートの「次へ」は次のストーリー編の1話目へ、
+         編の最初のパートの「前へ」は前のストーリー編の最後のパートへ進む。
+         単発の話を読んでいる時と、オフの時は従来どおり時系列順。 */
+      function navTarget(no, dir) {
+        if (no == null) return null;
+        var so = storyOnlyOn ? storyOf[no] : null;
+        if (so) {
+          var nos = ST[so.si][1];
+          var pi = so.part - 1;
+          if (dir > 0) {
+            if (pi + 1 < nos.length) return byNo[nos[pi + 1]] || null;
+            if (so.si + 1 < ST.length) return byNo[ST[so.si + 1][1][0]] || null;
+            return null;
+          }
+          if (pi - 1 >= 0) return byNo[nos[pi - 1]] || null;
+          if (so.si - 1 >= 0) {
+            var prevNos = ST[so.si - 1][1];
+            return byNo[prevNos[prevNos.length - 1]] || null;
+          }
+          return null;
+        }
+        var idx = idxOf[no];
         return dir > 0 ? (EP[idx + 1] || null) : (EP[idx - 1] || null);
+      }
+      function targetFor(dir) {
+        return navTarget(currentNo, dir);
       }
       viewerBody.addEventListener("pointerdown", function (ev) {
         stopScrollMomentum();
@@ -1780,6 +1838,7 @@
                 var tgt = targetFor(tdir);
                 if (tgt) {
                   suppressClickUntil = performance.now() + 350;
+                  disableAuto();
                   openViewer(tgt[0], tdir);
                 }
               }
@@ -1805,7 +1864,7 @@
            現在の進行度からそのまま続行する（連打で進めなくなるのを防ぐ） */
         if (commit && d.resumeKind && ev &&
             Math.abs(ev.clientX - d.x0) < DEAD_ZONE && Math.abs(ev.clientY - d.y0) < DEAD_ZONE) {
-          if (d.resumeKind === "flip" && d.target) { flipTo(d.target[0], d.dir, d.p, 0); return; }
+          if (d.resumeKind === "flip" && d.target) { disableAuto(); flipTo(d.target[0], d.dir, d.p, 0); return; }
           /* resumeKind === "back"（戻りの途中）は下の戻り処理に任せる */
         }
         /* 離す直前に指が止まっていたら速度は割り引く */
@@ -1814,6 +1873,7 @@
         var commitTurn = commit && d.target &&
           (d.p >= 0.30 || (d.p >= 0.12 && velTurn > 0.45) || velTurn > 1.1);
         if (commitTurn) {
+          disableAuto();
           if (reduceMotion() || !viewerInner.animate) {
             renderEpisode(d.target[0]);
             viewerBody.scrollTop = 0;
@@ -1864,9 +1924,10 @@
         });
       }
       function preloadNeighbors(no) {
-        var idx = idxOf[no];
-        if (EP[idx + 1]) preloadEpisode(EP[idx + 1][0]);
-        if (EP[idx - 1]) preloadEpisode(EP[idx - 1][0]);
+        var nx = navTarget(no, 1);
+        var pv = navTarget(no, -1);
+        if (nx) preloadEpisode(nx[0]);
+        if (pv) preloadEpisode(pv[0]);
       }
 
       /* 話の内容（画像・注記・出典リンク）をコンテナに組み立てる。
@@ -1956,10 +2017,10 @@
         viewerInner.style.transform = "";
         viewerInner.style.filter = "";
         pageShade = fillEpisode(viewerInner, no, true);
-        var idx = idxOf[no];
-        setNav(viewerPrev, "‹ 前の話", EP[idx - 1]);
-        setNav(viewerNext, "次の話 ›", EP[idx + 1]);
+        setNav(viewerPrev, "‹ 前の話", navTarget(no, -1));
+        setNav(viewerNext, "次の話 ›", navTarget(no, 1));
         preloadNeighbors(no);
+        scheduleAuto();
       }
       function scrollToRow(row) {
         setTimeout(function () {
@@ -2014,6 +2075,7 @@
 
       function closeViewer() {
         var no = currentNo;
+        stopAutoTimer();
         drag = null;
         activeAnim = null;
         cancelAllTurnAnims();
@@ -2029,20 +2091,72 @@
       viewerClose.addEventListener("click", closeViewer);
       viewerPrev.addEventListener("click", function () {
         if (currentNo == null) return;
-        var t = EP[idxOf[currentNo] - 1];
-        if (t) openViewer(t[0], -1);
+        var t = navTarget(currentNo, -1);
+        if (t) { disableAuto(); openViewer(t[0], -1); }
       });
       viewerNext.addEventListener("click", function () {
         if (currentNo == null) return;
-        var t = EP[idxOf[currentNo] + 1];
-        if (t) openViewer(t[0], 1);
+        var t = navTarget(currentNo, 1);
+        if (t) { disableAuto(); openViewer(t[0], 1); }
       });
       document.addEventListener("keydown", function (ev) {
         if (viewer.classList.contains("hidden")) return;
         if (ev.key === "Escape") closeViewer();
-        else if (ev.key === "ArrowLeft" && !viewerPrev.disabled) { var pv = EP[idxOf[currentNo] - 1]; if (pv) openViewer(pv[0], -1); }
-        else if (ev.key === "ArrowRight" && !viewerNext.disabled) { var nx = EP[idxOf[currentNo] + 1]; if (nx) openViewer(nx[0], 1); }
+        else if (ev.key === "ArrowLeft" && !viewerPrev.disabled) { var pv = navTarget(currentNo, -1); if (pv) { disableAuto(); openViewer(pv[0], -1); } }
+        else if (ev.key === "ArrowRight" && !viewerNext.disabled) { var nx = navTarget(currentNo, 1); if (nx) { disableAuto(); openViewer(nx[0], 1); } }
       });
+
+      /* ===== オートスクロール（オートプレイ） =====
+         オンでビューアを開いている間、約6秒ごとに次の話へ自動で
+         ページめくりして進む。手動でめくった・ビューアを閉じた・
+         オフにした・全体の最後の話に着いた場合は止まる。
+         進み先は「編だけ」の設定に従う（navTarget）。 */
+      var AUTO_MS = 6000;
+      var autoTimer = null;
+      function stopAutoTimer() {
+        if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      }
+      function scheduleAuto() {
+        stopAutoTimer();
+        if (!autoOn) return;
+        if (currentNo == null || viewer.classList.contains("hidden")) return;
+        if (!navTarget(currentNo, 1)) return; /* 最後の話では止まる */
+        autoTimer = setTimeout(function () {
+          autoTimer = null;
+          if (!autoOn || currentNo == null || viewer.classList.contains("hidden")) return;
+          if (flipping) { scheduleAuto(); return; }
+          var t = navTarget(currentNo, 1);
+          if (!t) return;
+          openViewer(t[0], 1); /* 着いた話の renderEpisode が次を予約する */
+        }, AUTO_MS);
+      }
+      /* 手動でめくったらオートは止まる（トグルもオフに戻して保存する） */
+      function disableAuto() {
+        stopAutoTimer();
+        if (!autoOn) return;
+        autoOn = false;
+        saveSettings();
+        updateToggleUI();
+      }
+      document.getElementById("navAuto").addEventListener("click", function () {
+        autoOn = !autoOn;
+        saveSettings();
+        updateToggleUI();
+        if (autoOn) scheduleAuto(); else stopAutoTimer();
+      });
+      document.getElementById("navStoryOnly").addEventListener("click", function () {
+        storyOnlyOn = !storyOnlyOn;
+        saveSettings();
+        updateToggleUI();
+        /* ビューア表示中なら、前後ボタンの行き先を新しい設定で付け替える */
+        if (currentNo != null && !viewer.classList.contains("hidden")) {
+          setNav(viewerPrev, "‹ 前の話", navTarget(currentNo, -1));
+          setNav(viewerNext, "次の話 ›", navTarget(currentNo, 1));
+          preloadNeighbors(currentNo);
+          scheduleAuto();
+        }
+      });
+      updateToggleUI();
 
       /* ===== search ===== */
       var searchInput = document.getElementById("searchInput");
