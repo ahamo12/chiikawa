@@ -1,0 +1,15 @@
+{
+ "name": "ちいかわまとめ",
+ "short_name": "ちいかわまとめ",
+ "start_url": "./icon-momonga.html",
+ "display": "standalone",
+ "background_color": "#fdf3e7",
+ "theme_color": "#fdf3e7",
+ "icons": [
+  {
+   "src": "icon-momonga-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
